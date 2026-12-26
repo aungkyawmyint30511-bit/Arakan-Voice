@@ -65,10 +65,37 @@
       "sb_publishable_rn6BLB98EZRBercCW-hsgg_V8Swkphx"
     );
 
-    const status = document.getElementById("status");
+    
+const status = document.getElementById("status");
 
-    const { data: { session }, error } =
-      await supabase.auth.getSession();
+const { data: { session }, error } =
+  await supabase.auth.getSession();
+
+if (error || !session) {
+  window.location.replace("login.html");
+} else {
+  const { data: admin, error: adminError } =
+    await supabase
+      .from("admin_users")
+      .select("user_id")
+      .eq("user_id", session.user.id)
+      .maybeSingle();
+
+  if (adminError || !admin) {
+    await supabase.auth.signOut();
+    window.location.replace("login.html");
+  } else {
+    status.textContent =
+      "Logged in as " + session.user.email;
+  }
+}
+
+document.getElementById("logout")
+  .addEventListener("click", async () => {
+    await supabase.auth.signOut();
+    window.location.replace("login.html");
+  });
+
 
     if (error || !session) {
       window.location.replace("login.html");
