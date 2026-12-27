@@ -1,14 +1,9 @@
-
 <!DOCTYPE html>
-<html lang="en"> 
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<meta name="google-site-verification" content="_gZ6p4lnQwgnLWiWTc7jNm3GlP1hCvLhZ0GpcrtNvhQ" />
-<meta charset="UTF-8">
-<head>
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="google-site-verification" content="_gZ6p4lnQwgnLWiWTc7jNm3GlP1hCvLhZ0GpcrtNvhQ">
 <meta name="description" content="Arakan Voice - Independent news, latest updates and breaking stories.">
 <title>Arakan Voice | Latest News</title>
 
@@ -214,7 +209,12 @@ nav {
   border: 0;
   cursor: pointer;
 }
-.empty { padding: 30px; background: white; text-align: center; }
+.empty {
+  padding: 30px;
+  background: white;
+  text-align: center;
+  grid-column: 1 / -1;
+}
 footer {
   background: #171717;
   color: white;
@@ -246,7 +246,15 @@ footer p { color: #aaa; font-size: 13px; line-height: 1.7; }
   padding: 25px;
   border-radius: 6px;
 }
-.article-box img { width: 100%; max-height: 350px; object-fit: cover; }
+.article-box img {
+  width: 100%;
+  max-height: 350px;
+  object-fit: cover;
+}
+.article-text {
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
 .close {
   float: right;
   border: 0;
@@ -348,7 +356,9 @@ footer p { color: #aaa; font-size: 13px; line-height: 1.7; }
 
   <section id="latest">
     <h2 class="section-title">LATEST NEWS</h2>
-    <div class="news-grid" id="newsGrid"></div>
+    <div class="news-grid" id="newsGrid">
+      <div class="empty">Loading news...</div>
+    </div>
   </section>
 </main>
 
@@ -370,141 +380,231 @@ footer p { color: #aaa; font-size: 13px; line-height: 1.7; }
   </div>
 </div>
 
+<!-- Supabase JavaScript library -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <script>
-// Replace these demonstration articles with verified news reports.
-const articles = [
- {
-  title:"Welcome to Arakan Voice",
-  category:"Arakan",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800",
-  summary:"Arakan Voice brings readers news and updates from Arakan, Myanmar and around the world.",
-  content:"Welcome to Arakan Voice. This is a demonstration article. Replace this text with your verified news report."
- },
- {
-  title:"Political developments in Myanmar",
-  category:"Politics",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?w=800",
-  summary:"Follow important political developments and updates from Myanmar.",
-  content:"This is sample website content. Add your own verified report here."
- },
- {
-  title:"News and developments across Arakan",
-  category:"Arakan",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1495020689067-958852a7765e?w=800",
-  summary:"Read the latest reports and updates from communities across Arakan.",
-  content:"Replace this demonstration text with your original news article."
- },
- {
-  title:"International news and global affairs",
-  category:"World",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=800",
-  summary:"Explore major international stories and developments around the world.",
-  content:"Replace this demonstration text with your own news report."
- },
- {
-  title:"Latest news from Myanmar",
-  category:"Myanmar",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=800",
-  summary:"Stay updated with reports and developments from across Myanmar.",
-  content:"Add the complete verified news report here."
- },
- {
-  title:"Community and local updates",
-  category:"Arakan",
-  date:"Latest",
-  image:"https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=800",
-  summary:"News, community information and local developments.",
-  content:"Add your own report and relevant photographs here."
- }
-];
+// SUPABASE CONNECTION
+const SUPABASE_URL = "https://oieaeytwdxdpnghcmenv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_rn6BLB98EZRBercCW-hsgg_V8Swkphx";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
 
 const grid = document.getElementById("newsGrid");
+let articles = [];
+let currentCategory = "All";
 
-function renderNews(list) {
- grid.innerHTML = "";
- if (!list.length) {
-  grid.innerHTML = '<div class="empty">No news articles found.</div>';
-  return;
- }
- list.forEach(article => {
-  const card = document.createElement("article");
-  card.className = "news-card";
-  const img = document.createElement("img");
-  img.src = article.image;
-  img.alt = article.title;
-  const body = document.createElement("div");
-  body.className = "news-body";
-  body.innerHTML = `
-    <span class="category"></span>
-    <div class="meta"></div>
-    <h3></h3>
-    <p></p>
-    <button class="read-more">READ MORE →</button>
-  `;
-  body.querySelector(".category").textContent = article.category;
-  body.querySelector(".meta").textContent = article.date;
-  body.querySelector("h3").textContent = article.title;
-  body.querySelector("p").textContent = article.summary;
-  body.querySelector("button").onclick = () => openArticle(article);
-  card.append(img, body);
-  grid.appendChild(card);
- });
+function formatDate(dateValue) {
+  if (!dateValue) return "Latest";
+
+  const date = new Date(dateValue);
+
+  if (isNaN(date.getTime())) return "Latest";
+
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
 }
 
+// FETCH PUBLISHED ARTICLES FROM SUPABASE
+async function loadNews() {
+  grid.innerHTML = '<div class="empty">Loading news...</div>';
+
+  const { data, error } = await supabaseClient
+    .from("articles")
+    .select("id, title, excerpt, content, category, featured_image_url, status, published_at, created_at")
+    .eq("status", "published")
+    .order("published_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Supabase error:", error);
+    grid.innerHTML = `
+      <div class="empty">
+        Unable to load news. Please check your Supabase connection and permissions.
+      </div>`;
+    return;
+  }
+
+  articles = (data || []).map(article => ({
+    id: article.id,
+    title: article.title,
+    category: article.category || "Arakan News",
+    date: formatDate(article.published_at || article.created_at),
+    image: article.featured_image_url || "",
+    summary: article.excerpt || "",
+    content: article.content || ""
+  }));
+
+  applyFilters();
+}
+
+// DISPLAY NEWS CARDS
+function renderNews(list) {
+  grid.innerHTML = "";
+
+  if (!list.length) {
+    grid.innerHTML = '<div class="empty">No news articles found.</div>';
+    return;
+  }
+
+  list.forEach(article => {
+    const card = document.createElement("article");
+    card.className = "news-card";
+
+    if (article.image) {
+      const img = document.createElement("img");
+      img.src = article.image;
+      img.alt = article.title;
+      img.loading = "lazy";
+      img.onerror = () => img.style.display = "none";
+      card.appendChild(img);
+    }
+
+    const body = document.createElement("div");
+    body.className = "news-body";
+
+    const category = document.createElement("span");
+    category.className = "category";
+    category.textContent = article.category;
+
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = article.date;
+
+    const title = document.createElement("h3");
+    title.textContent = article.title;
+
+    const summary = document.createElement("p");
+    summary.textContent = article.summary;
+
+    const button = document.createElement("button");
+    button.className = "read-more";
+    button.textContent = "READ MORE →";
+    button.onclick = () => openArticle(article);
+
+    body.append(category, meta, title, summary, button);
+    card.appendChild(body);
+
+    card.onclick = (event) => {
+      if (event.target.tagName !== "BUTTON") {
+        openArticle(article);
+      }
+    };
+
+    grid.appendChild(card);
+  });
+}
+
+// SEARCH AND CATEGORY FILTER
+function applyFilters() {
+  const term = document.getElementById("search").value.toLowerCase();
+
+  const filtered = articles.filter(article => {
+    const matchesCategory =
+      currentCategory === "All" ||
+      article.category.toLowerCase() === currentCategory.toLowerCase();
+
+    const matchesSearch =
+      (article.title + " " +
+       article.category + " " +
+       article.summary + " " +
+       article.content)
+      .toLowerCase()
+      .includes(term);
+
+    return matchesCategory && matchesSearch;
+  });
+
+  renderNews(filtered);
+}
+
+// OPEN FULL ARTICLE
 function openArticle(article) {
- const content = document.getElementById("articleContent");
- content.innerHTML = "";
- const title = document.createElement("h2");
- title.textContent = article.title;
- const img = document.createElement("img");
- img.src = article.image;
- img.alt = article.title;
- const category = document.createElement("p");
- category.className = "category";
- category.textContent = article.category;
- const text = document.createElement("p");
- text.style.lineHeight = "1.8";
- text.textContent = article.content;
- content.append(title, category, img, text);
- document.getElementById("modal").style.display = "block";
+  const content = document.getElementById("articleContent");
+  content.innerHTML = "";
+
+  const title = document.createElement("h2");
+  title.textContent = article.title;
+
+  const category = document.createElement("p");
+  category.className = "category";
+  category.textContent = article.category;
+
+  const date = document.createElement("p");
+  date.className = "meta";
+  date.textContent = article.date;
+
+  content.append(title, category, date);
+
+  if (article.image) {
+    const img = document.createElement("img");
+    img.src = article.image;
+    img.alt = article.title;
+    content.appendChild(img);
+  }
+
+  const text = document.createElement("p");
+  text.className = "article-text";
+  text.textContent = article.content;
+
+  content.appendChild(text);
+
+  document.getElementById("modal").style.display = "block";
+  document.body.style.overflow = "hidden";
 }
 
 function closeArticle() {
- document.getElementById("modal").style.display = "none";
+  document.getElementById("modal").style.display = "none";
+  document.body.style.overflow = "";
 }
 
-document.getElementById("search").addEventListener("input", e => {
- const term = e.target.value.toLowerCase();
- renderNews(articles.filter(a =>
-  (a.title + " " + a.category + " " + a.summary)
-  .toLowerCase().includes(term)
- ));
+// CLOSE MODAL BY CLICKING OUTSIDE
+document.getElementById("modal").addEventListener("click", event => {
+  if (event.target.id === "modal") {
+    closeArticle();
+  }
 });
 
+// SEARCH
+document.getElementById("search").addEventListener("input", () => {
+  applyFilters();
+});
+
+// NAVIGATION CATEGORY FILTERS
 document.querySelectorAll(".nav-links a[data-filter]").forEach(link => {
- link.addEventListener("click", () => {
-  const category = link.dataset.filter;
-  document.querySelectorAll(".nav-links a").forEach(a =>
-    a.classList.remove("active"));
-  link.classList.add("active");
-  document.getElementById("search").value = "";
-  renderNews(category === "All" ? articles :
-    articles.filter(a => a.category === category));
- });
+  link.addEventListener("click", () => {
+    currentCategory = link.dataset.filter;
+
+    document.querySelectorAll(".nav-links a").forEach(a => {
+      a.classList.remove("active");
+    });
+
+    link.classList.add("active");
+    document.getElementById("search").value = "";
+
+    applyFilters();
+  });
 });
 
+// DATE AND YEAR
 document.getElementById("today").textContent =
- new Date().toLocaleDateString("en-GB", {
-  day:"numeric", month:"long", year:"numeric"
- });
-document.getElementById("year").textContent = new Date().getFullYear();
+  new Date().toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  });
 
-renderNews(articles);
+document.getElementById("year").textContent =
+  new Date().getFullYear();
+
+// START WEBSITE
+loadNews();
 </script>
 </body>
 </html>
