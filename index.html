@@ -423,13 +423,17 @@ async function loadNews() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Supabase error:", error);
-    grid.innerHTML = `
-      <div class="empty">
-        Unable to load news. Please check your Supabase connection and permissions.
-      </div>`;
-    return;
-  }
+  console.error("Supabase error:", error);
+
+  const errorBox = document.createElement("div");
+  errorBox.className = "empty";
+  errorBox.textContent =
+    "Supabase Error: " + error.message +
+    " | Code: " + (error.code || "Unknown");
+
+  grid.replaceChildren(errorBox);
+  return;
+}
 
   articles = (data || []).map(article => ({
     id: article.id,
